@@ -1,0 +1,864 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interactive C++ Course Explorer</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Chosen Palette: Warm Neutral & Teal -->
+    <!-- Application Structure Plan: Designed a thematic, non-linear SPA structure. A persistent sidebar (or bottom bar on mobile) allows users to navigate between key themes (Fundamentals, OOP, Inheritance, etc.) rather than rigid lectures. This is better for usability as it groups related concepts, allowing users to explore based on topic interest. The main content area dynamically updates, showing interactive elements (like diagrams, charts, and tools) specific to that theme, encouraging exploration. -->
+    <!-- Visualization & Content Choices:
+        - Report Info: 4 OOP Pillars (L2). Goal: Organize/Inform. Viz: HTML/Tailwind interactive diagram + Chart.js Radar Chart. Interaction: Clicking a pillar shows its definition. Justification: Visually organizes the core concepts. Radar chart adds visual interest. (Chart.js/HTML).
+        - Report Info: Inheritance Access Specifiers Table (L5). Goal: Inform/Explore. Viz: Interactive Tool (2 dropdowns + text result). Interaction: User selects base/derivation access, app calculates and displays the result. Justification: Turns a static, hard-to-memorize table into an interactive learning tool. (HTML/JS).
+        - Report Info: Types of Inheritance (L6). Goal: Organize/Compare. Viz: Grid of HTML/Tailwind cards. Interaction: Clicking a card reveals a simple HTML diagram and code snippet. Justification: Better than a linear list; allows random-access exploration. (HTML/JS).
+        - Report Info: Polymorphism Types (L7, L6). Goal: Organize/Inform. Viz: Chart.js Doughnut chart (Early/Late Binding) + HTML/Tailwind tree diagram. Interaction: Clicking chart or tree node filters/reveals definitions. Justification: Visually breaks down a complex hierarchy. (Chart.js/HTML/JS).
+        - Report Info: Class Lifecycle (L4). Goal: Change/Process. Viz: HTML/Tailwind flowchart. Interaction: Clicking steps shows definitions for Constructor/Destructor. Justification: Visualizes a process over time. (HTML/JS).
+    -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 500px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 300px;
+            max-height: 400px;
+        }
+        @media (min-width: 768px) {
+            .chart-container {
+                height: 350px;
+            }
+        }
+        .nav-link {
+            display: flex;
+            align-items: center;
+            padding: 0.75rem 1rem;
+            border-radius: 0.5rem;
+            color: #374151;
+            font-weight: 500;
+            transition: all 0.3s ease;
+        }
+        .nav-link:hover {
+            background-color: #f3f4f6;
+            color: #111827;
+        }
+        .nav-link.active {
+            background-color: #0d9488;
+            color: #ffffff;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        }
+        .nav-link .icon {
+            margin-right: 0.75rem;
+            font-size: 1.25rem;
+        }
+        .code-block {
+            background-color: #1f2937;
+            color: #f9fafb;
+            padding: 1rem;
+            border-radius: 0.5rem;
+            overflow-x: auto;
+            font-family: 'Courier New', Courier, monospace;
+        }
+        .content-card {
+            background-color: #ffffff;
+            border-radius: 0.75rem;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            padding: 1.5rem;
+            border: 1px solid #e5e7eb;
+        }
+        .interactive-card {
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+        .interactive-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        }
+        .interactive-card.active-card {
+            border-color: #0d9488;
+            box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.3);
+        }
+        .concept-step {
+            display: flex;
+            align-items: center;
+            padding: 1rem;
+            background-color: #f9fafb;
+            border: 1px solid #e5e7eb;
+            border-radius: 0.5rem;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .concept-step:hover {
+            background-color: #f3f4f6;
+            border-color: #d1d5db;
+        }
+        .concept-step .step-num {
+            flex-shrink: 0;
+            width: 2.5rem;
+            height: 2.5rem;
+            border-radius: 9999px;
+            background-color: #0d9488;
+            color: #ffffff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 600;
+            margin-right: 1rem;
+        }
+        .concept-arrow {
+            text-align: center;
+            font-size: 2rem;
+            color: #9ca3af;
+            margin: 0.5rem 0;
+        }
+    </style>
+</head>
+<body class="bg-stone-100 text-stone-800 flex flex-col md:flex-row min-h-screen">
+
+    <nav class="md:w-64 md:min-h-screen bg-white md:shadow-lg p-4 flex md:flex-col justify-center md:justify-start fixed bottom-0 md:relative w-full border-t md:border-t-0 md:border-r border-stone-200 z-10">
+        <h1 class="hidden md:block text-2xl font-bold text-cyan-700 mb-6 px-2">C++ Explorer</h1>
+        <div class="flex md:flex-col space-x-2 md:space-x-0 md:space-y-2 justify-around md:justify-start w-full">
+            <a href="#" class="nav-link active" data-section="home_section">
+                <span class="icon" title="Home">🏠</span>
+                <span class="hidden md:inline">Home</span>
+            </a>
+            <a href="#" class="nav-link" data-section="fundamentals_section">
+                <span class="icon" title="Fundamentals">🔧</span>
+                <span class="hidden md:inline">Fundamentals</span>
+            </a>
+            <a href="#" class="nav-link" data-section="oop_concepts_section">
+                <span class="icon" title="OOP Concepts">🧱</span>
+                <span class="hidden md:inline">OOP Concepts</span>
+            </a>
+            <a href="#" class="nav-link" data-section="class_mechanics_section">
+                <span class="icon" title="Class Mechanics">⚙️</span>
+                <span class="hidden md:inline">Class Mechanics</span>
+            </a>
+            <a href="#" class="nav-link" data-section="inheritance_section">
+                <span class="icon" title="Inheritance">🔗</span>
+                <span class="hidden md:inline">Inheritance</span>
+            </a>
+            <a href="#" class="nav-link" data-section="polymorphism_section">
+                <span class="icon" title="Polymorphism">🎭</span>
+                <span class="hidden md:inline">Polymorphism</span>
+            </a>
+        </div>
+    </nav>
+
+    <main class="flex-1 p-6 md:p-10 pb-24 md:pb-10 overflow-y-auto">
+        
+        <section id="home_section" class="content-section space-y-6">
+            <h2 class="text-3xl font-bold text-stone-900">Welcome to the Interactive C++ Course Explorer</h2>
+            <p class="text-lg text-stone-700">This application transforms your C++ lecture slides into an interactive learning experience. Instead of static pages, you can now explore key concepts through interactive diagrams, charts, and tools.</p>
+            <div class="content-card">
+                <h3 class="text-2xl font-semibold mb-4 text-cyan-700">How to Use This App</h3>
+                <p class="text-stone-700">Use the navigation menu on the left (or at the bottom on mobile) to move between different themes. Each section focuses on a core part of C++ and Object-Oriented Programming (OOP).</p>
+                <ul class="list-disc list-inside mt-4 space-y-2 text-stone-700">
+                    <li><span class="font-semibold">Fundamentals:</span> Covers the basics like control flow, pointers, and file handling.</li>
+                    <li><span class="font-semibold">OOP Concepts:</span> Explore the four pillars of OOP.</li>
+                    <li><span class="font-semibold">Class Mechanics:</span> Learn about constructors, destructors, and member functions.</li>
+                    <li><span class="font-semibold">Inheritance:</span> Discover how classes relate to each other.</li>
+                    <li><span class="font-semibold">Polymorphism:</span> Understand the "many forms" of C++ functions and operators.</li>
+                </ul>
+                <p class="mt-4 text-stone-700">Click on interactive elements within each section to reveal definitions, code examples, and visual explanations.</p>
+            </div>
+        </section>
+
+        <section id="fundamentals_section" class="content-section hidden space-y-6">
+            <h2 class="text-3xl font-bold text-stone-900">C++ Fundamentals</h2>
+            <p class="text-lg text-stone-700">This section covers the basic building blocks of C++ programming, from controlling the flow of your program to managing memory and files.</p>
+            
+            <div class="content-card">
+                <h3 class="text-2xl font-semibold mb-4 text-cyan-700">Control Flow</h3>
+                <p class="mb-4">C++ provides several statements to control the flow of logic in your loops and conditional blocks.</p>
+                <div class="grid md:grid-cols-3 gap-4">
+                    <div class="p-4 bg-stone-50 rounded-lg border border-stone-200">
+                        <h4 class="font-semibold text-lg mb-2">switch</h4>
+                        <p class="text-sm mb-2">Allows a variable to be tested for equality against a list of values (cases).</p>
+                        <code class="text-sm text-cyan-600">switch (expression) { case const: ... }</code>
+                    </div>
+                    <div class="p-4 bg-stone-50 rounded-lg border border-stone-200">
+                        <h4 class="font-semibold text-lg mb-2">break</h4>
+                        <p class="text-sm mb-2">Terminates the loop or `switch` statement and transfers execution to the statement immediately following it.</p>
+                    </div>
+                    <div class="p-4 bg-stone-50 rounded-lg border border-stone-200">
+                        <h4 class="font-semibold text-lg mb-2">continue</h4>
+                        <p class="text-sm mb-2">Causes the loop to skip the remainder of its body and immediately retest its condition prior to reiterating.</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid md:grid-cols-2 gap-6">
+                <div class="content-card">
+                    <h3 class="text-2xl font-semibold mb-4 text-cyan-700">Pointers & Dynamic Memory</h3>
+                    <p class="mb-4">Pointers are variables that store memory addresses. They are used for dynamic memory allocation, allowing you to create variables at runtime.</p>
+                    <ul class="space-y-2 mb-4">
+                        <li><code class="text-sm bg-stone-200 px-2 py-1 rounded">&</code> (Address-of operator): Gets the memory address of a variable.</li>
+                        <li><code class="text-sm bg-stone-200 px-2 py-1 rounded">*</code> (Dereference operator): Accesses the value at a memory address.</li>
+                        <li><code class="text-sm bg-stone-200 px-2 py-1 rounded">new</code>: Allocates memory from the heap.</li>
+                        <li><code class="text-sm bg-stone-200 px-2 py-1 rounded">delete</code>: Frees memory allocated with `new`.</li>
+                    </ul>
+                    <div class="code-block">
+<pre>
+int var = 20;
+int *ptr = &var;      // ptr holds the address of var
+cout << *ptr;       // Outputs 20
+
+int *arr = new int[10]; // Allocate an array of 10 ints
+arr[0] = 5;
+delete [] arr;          // Free the array
+</pre>
+                    </div>
+                </div>
+                
+                <div class="content-card">
+                    <h3 class="text-2xl font-semibold mb-4 text-cyan-700">File Handling (fstream)</h3>
+                    <p class="mb-4">C++ uses streams to perform I/O operations. The `<fstream>` library provides classes for reading from and writing to files.</p>
+                    <ul class="space-y-2 mb-4">
+                        <li><code class="text-sm bg-stone-200 px-2 py-1 rounded">ofstream</code>: Output file stream. Used for writing to files.</li>
+                        <li><code class="text-sm bg-stone-200 px-2 py-1 rounded">ifstream</code>: Input file stream. Used for reading from files.</li>
+                        <li><code class="text-sm bg-stone-200 px-2 py-1 rounded">fstream</code>: File stream. Can be used for both reading and writing.</li>
+                    </ul>
+                    <div class="code-block">
+<pre>
+#include &lt;fstream&gt;
+#include &lt;iostream&gt;
+using namespace std;
+
+// Writing to a file
+ofstream fout("test.txt");
+fout << "Hello World!";
+fout.close();
+
+// Reading from a file
+string line;
+ifstream fin("test.txt");
+getline(fin, line);
+cout << line;
+fin.close();
+</pre>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="oop_concepts_section" class="content-section hidden space-y-6">
+            <h2 class="text-3xl font-bold text-stone-900">OOP Core Concepts</h2>
+            <p class="text-lg text-stone-700">Object-Oriented Programming (OOP) is a paradigm based on the concept of "objects." This section breaks down the four fundamental pillars of OOP in C++.</p>
+            
+            <div class="grid md:grid-cols-2 gap-6">
+                <div class="content-card">
+                    <h3 class="text-2xl font-semibold mb-4 text-cyan-700">The Four Pillars of OOP</h3>
+                    <p class="mb-4">Click on a pillar to see its definition. These concepts work together to create robust, modular, and reusable code.</p>
+                    <div class="space-y-4" id="oop-pillars-interactive">
+                        <div class="p-4 bg-stone-50 rounded-lg border border-stone-200 cursor-pointer transition hover:bg-stone-100" data-concept="abstraction">
+                            <h4 class="font-semibold text-lg text-cyan-600">1. Data Abstraction</h4>
+                        </div>
+                        <div class="p-4 bg-stone-50 rounded-lg border border-stone-200 cursor-pointer transition hover:bg-stone-100" data-concept="encapsulation">
+                            <h4 class="font-semibold text-lg text-cyan-600">2. Data Encapsulation</h4>
+                        </div>
+                        <div class="p-4 bg-stone-50 rounded-lg border border-stone-200 cursor-pointer transition hover:bg-stone-100" data-concept="inheritance">
+                            <h4 class="font-semibold text-lg text-cyan-600">3. Inheritance</h4>
+                        </div>
+                        <div class="p-4 bg-stone-50 rounded-lg border border-stone-200 cursor-pointer transition hover:bg-stone-100" data-concept="polymorphism">
+                            <h4 class="font-semibold text-lg text-cyan-600">4. Polymorphism</h4>
+                        </div>
+                    </div>
+                    <div id="oop-definition-box" class="mt-4 p-4 bg-white rounded-lg border border-cyan-600 shadow-inner hidden">
+                        <h5 id="oop-concept-title" class="font-bold text-lg mb-2"></h5>
+                        <p id="oop-concept-definition" class="text-stone-700"></p>
+                    </div>
+                </div>
+                <div class="content-card">
+                    <h3 class="text-2xl font-semibold mb-4 text-cyan-700">Conceptual View</h3>
+                    <p class="mb-4 text-stone-700">This chart visualizes the four pillars as interconnected components of the OOP paradigm.</p>
+                    <div class="chart-container">
+                        <canvas id="oopPillarsChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="class_mechanics_section" class="content-section hidden space-y-6">
+            <h2 class="text-3xl font-bold text-stone-900">Class Mechanics</h2>
+            <p class="text-lg text-stone-700">Classes are the blueprints for objects. This section covers the special functions that control the lifecycle of an object: constructors and destructors.</p>
+            
+            <div class="content-card">
+                <h3 class="text-2xl font-semibold mb-4 text-cyan-700">The Lifecycle of an Object</h3>
+                <p class="mb-4">An object's life begins when it's created (triggering a constructor) and ends when it goes out of scope (triggering a destructor). Click each step to learn more.</p>
+                <div class="space-y-2" id="lifecycle-interactive">
+                    <div class="concept-step" data-step="1">
+                        <div class="step-num">1</div>
+                        <h4 class="font-medium text-lg">Object is Created</h4>
+                    </div>
+                    <div class="concept-arrow">⬇</div>
+                    <div class="concept-step" data-step="2">
+                        <div class="step-num">2</div>
+                        <h4 class="font-medium text-lg">Constructor is Called</h4>
+                    </div>
+                    <div class="concept-arrow">⬇</div>
+                    <div class="concept-step" data-step="3">
+                        <div class="step-num">3</div>
+                        <h4 class="font-medium text-lg">Member Functions are Used</h4>
+                    </div>
+                    <div class="concept-arrow">⬇</div>
+                    <div class="concept-step" data-step="4">
+                        <div class="step-num">4</div>
+                        <h4 class="font-medium text-lg">Object Goes Out of Scope</h4>
+                    </div>
+                    <div class="concept-arrow">⬇</div>
+                    <div class="concept-step" data-step="5">
+                        <div class="step-num">5</div>
+                        <h4 class="font-medium text-lg">Destructor is Called</h4>
+                    </div>
+                </div>
+
+                <div id="lifecycle-details" class="mt-6 hidden">
+                    <div class="content-card p-4 bg-stone-50 border-cyan-600">
+                        <h4 id="lifecycle-title" class="text-xl font-semibold mb-2 text-cyan-700"></h4>
+                        <p id="lifecycle-definition" class="mb-4"></p>
+                        <div id="lifecycle-code-wrapper" class="hidden">
+                            <h5 class="font-semibold mb-2">Example:</h5>
+                            <div id="lifecycle-code" class="code-block"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="inheritance_section" class="content-section hidden space-y-6">
+            <h2 class="text-3xl font-bold text-stone-900">Inheritance</h2>
+            <p class="text-lg text-stone-700">Inheritance allows a new class (derived class) to acquire the properties and behaviors of an existing class (base class). This promotes code reuse.</p>
+
+            <div class="content-card mb-6">
+                <h3 class="text-2xl font-semibold mb-4 text-cyan-700">Inheritance Access Specifier Tool</h3>
+                <p class="mb-4">See how access specifiers change in a derived class. Choose a base class member's access level and the type of inheritance to see the result.</p>
+                <div class="flex flex-wrap gap-4 items-center">
+                    <div>
+                        <label for="baseAccess" class="block text-sm font-medium text-stone-700">Base Class Member Access:</label>
+                        <select id="baseAccess" class="mt-1 block w-full pl-3 pr-10 py-2 text-base border-stone-300 focus:outline-none focus:ring-cyan-500 focus:border-cyan-500 sm:text-sm rounded-md">
+                            <option value="public">Public</option>
+                            <option value="protected">Protected</option>
+                            <option value="private">Private</option>
+                        </select>
+                    </div>
+                    <div class="text-2xl text-stone-400">+</div>
+                    <div>
+                        <label for="derivedAccess" class="block text-sm font-medium text-stone-700">Inheritance Type:</label>
+                        <select id="derivedAccess" class="mt-1 block w-full pl-3 pr-10 py-2 text-base border-stone-300 focus:outline-none focus:ring-cyan-500 focus:border-cyan-500 sm:text-sm rounded-md">
+                            <option value="public">Public</option>
+                            <option value="protected">Protected</option>
+                            <option value="private">Private</option>
+                        </select>
+                    </div>
+                    <div class="text-2xl text-stone-400">=</div>
+                    <div class="flex-1 min-w-[200px]">
+                        <h4 class="block text-sm font-medium text-stone-700">Resulting Access in Derived Class:</h4>
+                        <div id="accessResult" class="mt-1 p-3 bg-stone-100 rounded-md border border-stone-300 font-semibold text-lg text-cyan-700">
+                            Public
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="content-card">
+                <h3 class="text-2xl font-semibold mb-4 text-cyan-700">Types of Inheritance</h3>
+                <p class="mb-4">C++ supports several types of inheritance. Click on a card to see a simple diagram and code structure.</p>
+                <div class="grid md:grid-cols-3 gap-4 mb-6" id="inheritance-types-interactive">
+                    <div class="content-card interactive-card p-4" data-type="simple">
+                        <h4 class="font-semibold text-lg text-center">Simple</h4>
+                    </div>
+                    <div class="content-card interactive-card p-4" data-type="multilevel">
+                        <h4 class="font-semibold text-lg text-center">Multilevel</h4>
+                    </div>
+                    <div class="content-card interactive-card p-4" data-type="multiple">
+                        <h4 class="font-semibold text-lg text-center">Multiple</h4>
+                    </div>
+                    <div class="content-card interactive-card p-4" data-type="hierarchical">
+                        <h4 class="font-semibold text-lg text-center">Hierarchical</h4>
+                    </div>
+                    <div class="content-card interactive-card p-4" data-type="hybrid">
+                        <h4 class="font-semibold text-lg text-center">Hybrid</h4>
+                    </div>
+                </div>
+                <div id="inheritance-details" class="hidden">
+                    <div class="content-card p-4 bg-stone-50 border-cyan-600">
+                        <h4 id="inheritance-title" class="text-xl font-semibold mb-4 text-cyan-700"></h4>
+                        <div class="grid md:grid-cols-2 gap-4">
+                            <div>
+                                <h5 class="font-semibold mb-2">Diagram:</h5>
+                                <div id="inheritance-diagram" class="p-4 bg-white border rounded-md"></div>
+                            </div>
+                            <div>
+                                <h5 class="font-semibold mb-2">Code Structure:</h5>
+                                <div id="inheritance-code" class="code-block"></div>
+                            </div>
+                        </div>
+                        <p id="inheritance-note" class="text-sm text-red-600 mt-4"></p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section id="polymorphism_section" class="content-section hidden space-y-6">
+            <h2 class="text-3xl font-bold text-stone-900">Polymorphism</h2>
+            <p class="text-lg text-stone-700">Polymorphism means "many forms." It allows objects of different classes to be treated as objects of a common base class. It's achieved through two main mechanisms: Early (Compile-time) and Late (Run-time) Binding.</p>
+
+            <div class="grid md:grid-cols-2 gap-6">
+                <div class="content-card">
+                    <h3 class="text-2xl font-semibold mb-4 text-cyan-700">Types of Polymorphism</h3>
+                    <p class="mb-4 text-stone-700">This chart shows the two main types. Click a slice to learn more about how it's implemented.</p>
+                    <div class="chart-container">
+                        <canvas id="polyChart"></canvas>
+                    </div>
+                </div>
+                <div class="content-card">
+                    <h3 class="text-2xl font-semibold mb-4 text-cyan-700">Polymorphism Explorer</h3>
+                    <p class="mb-4">Explore the different ways C++ achieves polymorphism. Click a topic to see its definition and an example.</p>
+                    <div id="poly-interactive-tree" class="space-y-4">
+                        <div class="poly-topic" data-topic="early">
+                            <h4 class="text-lg font-semibold cursor-pointer text-cyan-600 hover:underline">▶ Early Binding (Compile-time)</h4>
+                            <div class="pl-6 mt-2 space-y-2 hidden">
+                                <p class="text-sm poly-topic-def p-3 bg-stone-50 rounded-md border" data-topic="function-overloading">
+                                    <span class="font-semibold cursor-pointer hover:underline">Function Overloading:</span>
+                                    <span class="poly-details hidden mt-2 block text-stone-700"></span>
+                                </p>
+                                <p class="text-sm poly-topic-def p-3 bg-stone-50 rounded-md border" data-topic="operator-overloading">
+                                    <span class="font-semibold cursor-pointer hover:underline">Operator Overloading:</span>
+                                    <span class="poly-details hidden mt-2 block text-stone-700"></span>
+                                </p>
+                            </div>
+                        </div>
+                        <div class="poly-topic" data-topic="late">
+                            <h4 class="text-lg font-semibold cursor-pointer text-cyan-600 hover:underline">▶ Late Binding (Run-time)</h4>
+                            <div class="pl-6 mt-2 space-y-2 hidden">
+                                <p class="text-sm poly-topic-def p-3 bg-stone-50 rounded-md border" data-topic="virtual-function">
+                                    <span class="font-semibold cursor-pointer hover:underline">Virtual Functions:</span>
+                                    <span class="poly-details hidden mt-2 block text-stone-700"></span>
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+
+            const appData = {
+                oopConcepts: {
+                    abstraction: {
+                        title: 'Data Abstraction',
+                        definition: 'Data abstraction is an act of representing the important features of data without including the background details or the method applied to obtain it. (From L2, P5)'
+                    },
+                    encapsulation: {
+                        title: 'Data Encapsulation',
+                        definition: 'Data encapsulation is nothing but a process to implement data abstraction by wrapping up the data and functions into an exclusive block (i.e., a class). (From L2, P5)'
+                    },
+                    inheritance: {
+                        title: 'Inheritance',
+                        definition: 'The term inheritance refers to transferring the properties of the parent class (base class) to the child class (derived class). This implements the "is a" relationship. (From L2, P6 & L5, P2)'
+                    },
+                    polymorphism: {
+                        title: 'Polymorphism',
+                        definition: 'The word polymorphism means "having many forms." It occurs when there is a hierarchy of classes related by inheritance, allowing different objects to be treated via a common interface. (From L2, P4 & L7, P1)'
+                    }
+                },
+                classLifecycle: {
+                    step1: {
+                        title: 'Object is Created',
+                        definition: 'An object is an instance of a class. It is created in memory, for example: `MyClass obj;` or `MyClass *obj = new MyClass();`.',
+                        code: null
+                    },
+                    step2: {
+                        title: 'Constructor is Called',
+                        definition: 'A constructor is a special member function with the same name as the class. It is executed automatically whenever a new object of that class is created, and is used to initialize member variables. (From L4, P2)',
+                        code: `class MyClass {
+public:
+    MyClass() { // This is the constructor
+        cout << "Object created!";
+    }
+};
+
+MyClass obj; // Constructor is called here`
+                    },
+                    step3: {
+                        title: 'Member Functions are Used',
+                        definition: 'Once the object is created and initialized, its public member functions can be called to perform tasks and operate on its data. (From L3, P4)',
+                        code: `class MyClass {
+public:
+    void doSomething() {
+        cout << "Doing something...";
+    }
+};
+
+MyClass obj;
+obj.doSomething(); // Member function call`
+                    },
+                    step4: {
+                        title: 'Object Goes Out of Scope',
+                        definition: 'This happens when the function or block of code where the object was defined ends, or when `delete` is called on a pointer to the object.',
+                        code: null
+                    },
+                    step5: {
+                        title: 'Destructor is Called',
+                        definition: 'A destructor is a special member function with the same name as the class, preceded by a tilde (~). It is called automatically when the object goes out of scope or is explicitly deleted. It is used to free up resources (like memory) that the object allocated. (From L4, P10)',
+                        code: `class MyClass {
+public:
+    ~MyClass() { // This is the destructor
+        cout << "Object destroyed!";
+    }
+};
+
+void func() {
+    MyClass obj; // obj is created
+} // obj goes out of scope, destructor is called`
+                    }
+                },
+                inheritanceTypes: {
+                    simple: {
+                        title: 'Simple Inheritance',
+                        diagram: '<div class="text-center"><div class="p-2 border rounded bg-gray-200 w-24 mx-auto">A (Base)</div><div class="my-1">⬇</div><div class="p-2 border rounded bg-cyan-100 w-24 mx-auto">B (Derived)</div></div>',
+                        code: `class A { ... };
+class B : public A { ... };`
+                    },
+                    multilevel: {
+                        title: 'Multilevel Inheritance',
+                        diagram: '<div class="text-center"><div class="p-2 border rounded bg-gray-200 w-24 mx-auto">A</div><div class="my-1">⬇</div><div class="p-2 border rounded bg-gray-100 w-24 mx-auto">B</div><div class="my-1">⬇</div><div class="p-2 border rounded bg-cyan-100 w-24 mx-auto">C</div></div>',
+                        code: `class A { ... };
+class B : public A { ... };
+class C : public B { ... };`
+                    },
+                    multiple: {
+                        title: 'Multiple Inheritance',
+                        diagram: '<div class="text-center"><div class="flex justify-center gap-4"><div class="p-2 border rounded bg-gray-200 w-24">A</div><div class="p-2 border rounded bg-gray-200 w-24">B</div></div><div class="my-1">⬇ ⬇</div><div class="p-2 border rounded bg-cyan-100 w-24 mx-auto">C</div></div>',
+                        code: `class A { ... };
+class B { ... };
+class C : public A, public B { ... };`
+                    },
+                    hierarchical: {
+                        title: 'Hierarchical Inheritance',
+                        diagram: '<div class="text-center"><div class="p-2 border rounded bg-gray-200 w-24 mx-auto">A</div><div class="my-1">⬇ ⬇</div><div class="flex justify-center gap-4"><div class="p-2 border rounded bg-cyan-100 w-24">B</div><div class="p-2 border rounded bg-cyan-100 w-24">C</div></div></div>',
+                        code: `class A { ... };
+class B : public A { ... };
+class C : public A { ... };`
+                    },
+                    hybrid: {
+                        title: 'Hybrid Inheritance',
+                        diagram: '<div class="text-center"><div class="p-2 border rounded bg-gray-200 w-24 mx-auto">A</div><div class="my-1">⬇ ⬇</div><div class="flex justify-center gap-4"><div class="p-2 border rounded bg-gray-100 w-24">B</div><div class="p-2 border rounded bg-gray-100 w-24">C</div></div><div class="my-1">⬇ ⬇</div><div class="p-2 border rounded bg-cyan-100 w-24 mx-auto">D</div></div>',
+                        code: `class A { ... };
+class B : public A { ... };
+class C : public A { ... };
+class D : public B, public C { ... };`,
+                        note: 'This can lead to ambiguity (the "diamond problem") if D tries to access a member of A. This is solved using `virtual` inheritance. (From L6, P5 & P20)'
+                    }
+                },
+                polyConcepts: {
+                    early: {
+                        title: 'Early Binding (Compile-time)',
+                        definition: 'The compiler knows at compile-time which function to call.'
+                    },
+                    late: {
+                        title: 'Late Binding (Run-time)',
+                        definition: 'The decision of which function to call is delayed until run-time, based on the type of the object.'
+                    },
+                    'function-overloading': {
+                        title: 'Function Overloading',
+                        definition: 'Defining multiple functions with the same name but different parameters (type, number, or order) within the same scope. (From L7, P3)',
+                        code: `void print(int i) { ... }
+void print(double f) { ... }
+void print(char* c) { ... }
+s1.print(60);      // Calls int version
+s1.print(23.26);   // Calls double version`
+                    },
+                    'operator-overloading': {
+                        title: 'Operator Overloading',
+                        definition: 'Redefining the behavior of built-in operators (like +, -, *, /) for user-defined types (classes). (From L7, P4)',
+                        code: `class Complex {
+public:
+    Complex operator + (Complex c1) { ... }
+};
+Complex c1, c2, c3;
+c3 = c1 + c2; // Calls the overloaded + operator`
+                    },
+                    'virtual-function': {
+                        title: 'Virtual Functions',
+                        definition: 'A member function declared with the `virtual` keyword in a base class. It enables late binding, ensuring the correct function is called for an object, regardless of the type of reference or pointer used to call it. (From L6, P17)',
+                        code: `class Base {
+public:
+    virtual void show() { ... }
+};
+class Derived : public Base {
+public:
+    void show() { ... } // Override
+};
+
+Base *b = new Derived();
+b->show(); // Calls Derived::show() at runtime`
+                    }
+                }
+            };
+
+            const navLinks = document.querySelectorAll('.nav-link');
+            const contentSections = document.querySelectorAll('.content-section');
+
+            function navigateToSection(sectionId) {
+                contentSections.forEach(section => {
+                    section.classList.add('hidden');
+                });
+                const activeSection = document.getElementById(sectionId);
+                if (activeSection) {
+                    activeSection.classList.remove('hidden');
+                }
+
+                navLinks.forEach(link => {
+                    link.classList.remove('active');
+                    if (link.dataset.section === sectionId) {
+                        link.classList.add('active');
+                    }
+                });
+            }
+
+            navLinks.forEach(link => {
+                link.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    const sectionId = link.dataset.section;
+                    navigateToSection(sectionId);
+                });
+            });
+
+            function initOOPPillars() {
+                const pillars = document.querySelectorAll('#oop-pillars-interactive [data-concept]');
+                const defBox = document.getElementById('oop-definition-box');
+                const defTitle = document.getElementById('oop-concept-title');
+                const defText = document.getElementById('oop-concept-definition');
+
+                pillars.forEach(pillar => {
+                    pillar.addEventListener('click', () => {
+                        const concept = pillar.dataset.concept;
+                        const data = appData.oopConcepts[concept];
+                        if (data) {
+                            defTitle.textContent = data.title;
+                            defText.textContent = data.definition;
+                            defBox.classList.remove('hidden');
+                        }
+                    });
+                });
+
+                const ctx = document.getElementById('oopPillarsChart').getContext('2d');
+                new Chart(ctx, {
+                    type: 'radar',
+                    data: {
+                        labels: ['Data Abstraction', 'Encapsulation', 'Inheritance', 'Polymorphism'],
+                        datasets: [{
+                            label: 'OOP Pillars',
+                            data: [5, 5, 5, 5],
+                            backgroundColor: 'rgba(13, 148, 136, 0.2)',
+                            borderColor: 'rgb(13, 148, 136)',
+                            pointBackgroundColor: 'rgb(13, 148, 136)',
+                            pointBorderColor: '#fff',
+                            pointHoverBackgroundColor: '#fff',
+                            pointHoverBorderColor: 'rgb(13, 148, 136)'
+                        }]
+                    },
+                    options: {
+                        maintainAspectRatio: false,
+                        responsive: true,
+                        scales: {
+                            r: {
+                                angleLines: {
+                                    color: 'rgba(0, 0, 0, 0.1)'
+                                },
+                                grid: {
+                                    color: 'rgba(0, 0, 0, 0.1)'
+                                },
+                                pointLabels: {
+                                    font: {
+                                        size: 13,
+                                        weight: '500'
+                                    },
+                                    color: '#374151'
+                                },
+                                ticks: {
+                                    display: false,
+                                    backdropColor: 'transparent',
+                                    stepSize: 1
+                                },
+                                beginAtZero: true
+                            }
+                        },
+                        plugins: {
+                            legend: {
+                                display: false
+                            }
+                        }
+                    }
+                });
+            }
+
+            function initClassLifecycle() {
+                const steps = document.querySelectorAll('#lifecycle-interactive [data-step]');
+                const detailsBox = document.getElementById('lifecycle-details');
+                const titleEl = document.getElementById('lifecycle-title');
+                const defEl = document.getElementById('lifecycle-definition');
+                const codeWrapperEl = document.getElementById('lifecycle-code-wrapper');
+                const codeEl = document.getElementById('lifecycle-code');
+
+                steps.forEach(step => {
+                    step.addEventListener('click', () => {
+                        const stepNum = `step${step.dataset.step}`;
+                        const data = appData.classLifecycle[stepNum];
+
+                        if(data) {
+                            titleEl.textContent = data.title;
+                            defEl.textContent = data.definition;
+                            if (data.code) {
+                                codeEl.textContent = data.code;
+                                codeWrapperEl.classList.remove('hidden');
+                            } else {
+                                codeWrapperEl.classList.add('hidden');
+                            }
+                            detailsBox.classList.remove('hidden');
+                        }
+                    });
+                });
+            }
+
+            function initInheritanceAccessTool() {
+                const baseSelect = document.getElementById('baseAccess');
+                const derivedSelect = document.getElementById('derivedAccess');
+                const resultBox = document.getElementById('accessResult');
+
+                function updateAccess() {
+                    const base = baseSelect.value;
+                    const derivation = derivedSelect.value;
+                    let result = '';
+
+                    if (base === 'private') {
+                        result = 'Private (Not Accessible)';
+                    } else if (derivation === 'public') {
+                        result = (base === 'public') ? 'Public' : 'Protected';
+                    } else if (derivation === 'protected') {
+                        result = (base === 'public') ? 'Protected' : 'Protected';
+                    } else if (derivation === 'private') {
+                        result = (base === 'public') ? 'Private' : 'Private';
+                    }
+                    
+                    resultBox.textContent = result;
+                }
+
+                baseSelect.addEventListener('change', updateAccess);
+                derivedSelect.addEventListener('change', updateAccess);
+                updateAccess();
+            }
+            
+            function initInheritanceTypes() {
+                const cards = document.querySelectorAll('#inheritance-types-interactive [data-type]');
+                const detailsBox = document.getElementById('inheritance-details');
+                const titleEl = document.getElementById('inheritance-title');
+                const diagramEl = document.getElementById('inheritance-diagram');
+                const codeEl = document.getElementById('inheritance-code');
+                const noteEl = document.getElementById('inheritance-note');
+                
+                cards.forEach(card => {
+                    card.addEventListener('click', () => {
+                        cards.forEach(c => c.classList.remove('active-card'));
+                        card.classList.add('active-card');
+                        
+                        const type = card.dataset.type;
+                        const data = appData.inheritanceTypes[type];
+                        
+                        if (data) {
+                            titleEl.textContent = data.title;
+                            diagramEl.innerHTML = data.diagram;
+                            codeEl.textContent = data.code;
+                            noteEl.textContent = data.note || '';
+                            detailsBox.classList.remove('hidden');
+                        }
+                    });
+                });
+            }
+
+            function initPolymorphism() {
+                const ctx = document.getElementById('polyChart').getContext('2d');
+                const polyChart = new Chart(ctx, {
+                    type: 'doughnut',
+                    data: {
+                        labels: ['Early Binding (Compile-time)', 'Late Binding (Run-time)'],
+                        datasets: [{
+                            data: [2, 1],
+                            backgroundColor: [
+                                'rgba(13, 148, 136, 0.7)',
+                                'rgba(8, 126, 164, 0.7)'
+                            ],
+                            borderColor: [
+                                '#ffffff',
+                                '#ffffff'
+                            ],
+                            borderWidth: 3
+                        }]
+                    },
+                    options: {
+                        maintainAspectRatio: false,
+                        responsive: true,
+                        plugins: {
+                            legend: {
+                                position: 'bottom',
+                            }
+                        }
+                    }
+                });
+
+                const polyTopics = document.querySelectorAll('.poly-topic > h4');
+                const polyDefs = document.querySelectorAll('.poly-topic-def');
+
+                polyTopics.forEach(topic => {
+                    topic.addEventListener('click', () => {
+                        const content = topic.nextElementSibling;
+                        const isOpen = !content.classList.contains('hidden');
+                        content.classList.toggle('hidden');
+                        topic.textContent = (isOpen ? '▶' : '▼') + topic.textContent.substring(1);
+                    });
+                });
+
+                polyDefs.forEach(def => {
+                    def.querySelector('span.font-semibold').addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        const topic = def.dataset.topic;
+                        const data = appData.polyConcepts[topic];
+                        const detailsEl = def.querySelector('.poly-details');
+
+                        if (data && detailsEl) {
+                            const isOpen = !detailsEl.classList.contains('hidden');
+                            if (isOpen) {
+                                detailsEl.classList.add('hidden');
+                            } else {
+                                detailsEl.innerHTML = `<p class="mb-2">${data.definition}</p><div class="code-block">${data.code}</div>`;
+                                detailsEl.classList.remove('hidden');
+                            }
+                        }
+                    });
+                });
+            }
+
+            initOOPPillars();
+            initClassLifecycle();
+            initInheritanceAccessTool();
+            initInheritanceTypes();
+            initPolymorphism();
+            
+            navigateToSection('home_section');
+
+        });
+    </script>
+</body>
+</html>
